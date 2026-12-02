@@ -31,15 +31,17 @@ textarea, input {
 }
 textarea { height: 140px; }
 button {
-  padding: 12px 22px;
+  padding: 12px 18px;
   border: 0;
   border-radius: 7px;
   cursor: pointer;
   font-weight: bold;
-  margin-right: 8px;
+  margin: 5px 5px 5px 0;
 }
 #start { background: #1769e0; color: white; }
 #stop { background: #ddd; }
+#skip { background: #168653; color: white; }
+button:disabled { opacity: .5; cursor: not-allowed; }
 .status {
   background: #f1f5fb;
   padding: 18px;
@@ -77,6 +79,9 @@ button {
 
 <button id="start" onclick="startRotation()">START</button>
 <button id="stop" onclick="stopRotation()" disabled>STOP</button>
+<button id="skip" onclick="skipEmployee()" disabled>
+SKIP TO NEXT EMPLOYEE
+</button>
 
 <div class="status">
   <p>Status: <strong id="status">Stopped</strong></p>
@@ -185,7 +190,6 @@ function startRotation() {
   interval = minutes * 60 * 1000;
   index = 0;
 
-  // Open directly from the click to avoid popup blocking.
   popup = window.open(
     BASE + encodeURIComponent(employees[index]) + SUFFIX,
     "employeeMonitorWindow"
@@ -201,6 +205,7 @@ function startRotation() {
   document.getElementById("status").textContent = "Running";
   document.getElementById("start").disabled = true;
   document.getElementById("stop").disabled = false;
+  document.getElementById("skip").disabled = false;
   document.getElementById("current").textContent =
     employees[index];
 
@@ -210,6 +215,17 @@ function startRotation() {
   timer = setInterval(updateCountdown, 250);
 
   updateCountdown();
+}
+
+function skipEmployee() {
+  if (!running || !employees.length) return;
+
+  index = (index + 1) % employees.length;
+
+  if (openEmployee(employees[index])) {
+    nextTime = Date.now() + interval;
+    updateCountdown();
+  }
 }
 
 function stopRotation() {
@@ -222,8 +238,8 @@ function stopRotation() {
   document.getElementById("bar").style.width = "0%";
   document.getElementById("start").disabled = false;
   document.getElementById("stop").disabled = true;
+  document.getElementById("skip").disabled = true;
 }
-
 </script>
 </body>
 </html>
