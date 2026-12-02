@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Monitor Rotator</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f4f9;
+  padding: 30px;
+  color: #202b3c;
+}
+.container {
+  max-width: 650px;
+  margin: auto;
+  background: white;
+  padding: 25px;
+  border-radius: 14px;
+  box-shadow: 0 5px 20px #0001;
+}
+textarea, input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  margin: 8px 0 15px;
+  border: 1px solid #ccc;
+  border-radius: 7px;
+  font-size: 15px;
+}
+textarea { height: 140px; }
+button {
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: bold;
+  margin-right: 8px;
+}
+#start { background: #1769e0; color: white; }
+#stop { background: #ddd; }
+.status {
+  background: #f1f5fb;
+  padding: 18px;
+  border-radius: 9px;
+  margin-top: 20px;
+}
+#countdown {
+  font-size: 35px;
+  font-weight: bold;
+  margin: 10px 0;
+}
+.progress {
+  height: 12px;
+  background: #ddd;
+  border-radius: 20px;
+  overflow: hidden;
+}
+#bar {
+  height: 100%;
+  width: 0%;
+  background: #1769e0;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Employee Monitor Rotator</h2>
+
+<label>Employee IDs (one per line)</label>
+<textarea id="ids">5937540</textarea>
+
+<label>Interval in minutes</label>
+<input type="number" id="minutes" value="20" min="1">
+
+<button id="start" onclick="startRotation()">START</button>
+<button id="stop" onclick="stopRotation()" disabled>STOP</button>
+
+<div class="status">
+  <p>Status: <strong id="status">Stopped</strong></p>
+  <p>Current Employee ID:</p>
+  <h2 id="current">---</h2>
+
+  <p>Time until next switch:</p>
+  <div id="countdown">20:00</div>
+
+  <div class="progress">
+    <div id="bar"></div>
+  </div>
+
+  <p id="next">Waiting to start...</p>
+</div>
+</div>
+
+<script>
+const BASE =
+"https://sebra.ccms.teleperformance.com/ccms-bin/employee/monitor.pl?frmTarget=MONITOR&employee_ident=";
+
+const SUFFIX = "&frmOption=CREATE";
+
+let employees = [];
+let index = 0;
+let interval = 20 * 60 * 1000;
+let nextTime = 0;
+let timer = null;
+let popup = null;
+let running = false;
+
+function openEmployee(id) {
+  const url = BASE + encodeURIComponent(id) + SUFFIX;
+
+  if (!popup || popup.closed) {
+    popup = window.open(url, "employeeMonitorWindow");
+  } else {
+    popup.location.href = url;
+    popup.focus();
+  }
+
+  if (!popup) {
+    stopRotation();
+    document.getElementById("status").textContent =
+      "Pop-up blocked. Allow pop-ups and try again.";
+    return false;
+  }
+
+  document.getElementById("current").textContent = id;
+  document.getElementById("next").textContent =
+    "Employee " + (index + 1) + " of " + employees.length;
+
+  return true;
+}
+
+function updateCountdown() {
+  if (!running) return;
+
+  const remaining = Math.max(0, nextTime - Date.now());
+  const seconds = Math.ceil(remaining / 1000);
+
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+
+  document.getElementById("countdown").textContent =
+    String(mins).padStart(2, "0") + ":" +
+    String(secs).padStart(2, "0");
+
+  const elapsed = interval - remaining;
+  const progress = Math.min(100, elapsed / interval * 100);
+
+  document.getElementById("bar").style.width =
+    progress + "%";
+
+  if (remaining <= 0) {
+    index = (index + 1) % employees.length;
+
+    if (openEmployee(employees[index])) {
+      nextTime = Date.now() + interval;
+    }
+  }
+}
+
+function startRotation() {
+  if (running) return;
+
+  employees = document.getElementById("ids").value
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(x => x !== "");
+
+  const minutes = Number(
+    document.getElementById("minutes").value
+  );
+
+  if (!employees.length) {
+    alert("Please enter employee IDs.");
+    return;
+  }
+
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
+    alert("Enter an interval between 1 and 1440 minutes.");
+    return;
+  }
+
+  interval = minutes * 60 * 1000;
+  index = 0;
+
+  // Open directly from the click to avoid popup blocking.
+  popup = window.open(
+    BASE + encodeURIComponent(employees[index]) + SUFFIX,
+    "employeeMonitorWindow"
+  );
+
+  if (!popup) {
+    alert("Please allow pop-ups in Chrome and try again.");
+    return;
+  }
+
+  running = true;
+
+  document.getElementById("status").textContent = "Running";
+  document.getElementById("start").disabled = true;
+  document.getElementById("stop").disabled = false;
+  document.getElementById("current").textContent =
+    employees[index];
+
+  nextTime = Date.now() + interval;
+
+  clearInterval(timer);
+  timer = setInterval(updateCountdown, 250);
+
+  updateCountdown();
+}
+
+function stopRotation() {
+  running = false;
+  clearInterval(timer);
+  timer = null;
+
+  document.getElementById("status").textContent = "Stopped";
+  document.getElementById("countdown").textContent = "--:--";
+  document.getElementById("bar").style.width = "0%";
+  document.getElementById("start").disabled = false;
+  document.getElementById("stop").disabled = true;
+}
+
+</script>
+</body>
+</html>
