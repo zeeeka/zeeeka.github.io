@@ -110,23 +110,18 @@ let index = 0;
 let interval = 20 * 60 * 1000;
 let nextTime = 0;
 let timer = null;
-let popup = null;
 let running = false;
 
 function openEmployee(id) {
   const url = BASE + encodeURIComponent(id) + SUFFIX;
 
-  if (!popup || popup.closed) {
-    popup = window.open(url, "employeeMonitorWindow");
-  } else {
-    popup.location.href = url;
-    popup.focus();
-  }
+  // Using "_blank" forces the browser to open a brand new tab every time
+  const newTab = window.open(url, "_blank");
 
-  if (!popup) {
+  if (!newTab) {
     stopRotation();
     document.getElementById("status").textContent =
-      "Pop-up blocked. Allow pop-ups and try again.";
+      "Pop-up blocked. Allow pop-ups for this site and try again.";
     return false;
   }
 
@@ -190,13 +185,8 @@ function startRotation() {
   interval = minutes * 60 * 1000;
   index = 0;
 
-  popup = window.open(
-    BASE + encodeURIComponent(employees[index]) + SUFFIX,
-    "employeeMonitorWindow"
-  );
-
-  if (!popup) {
-    alert("Please allow pop-ups in Chrome and try again.");
+  // Reuse openEmployee() here so the first employee also uses "_blank"
+  if (!openEmployee(employees[index])) {
     return;
   }
 
@@ -206,8 +196,6 @@ function startRotation() {
   document.getElementById("start").disabled = true;
   document.getElementById("stop").disabled = false;
   document.getElementById("skip").disabled = false;
-  document.getElementById("current").textContent =
-    employees[index];
 
   nextTime = Date.now() + interval;
 
