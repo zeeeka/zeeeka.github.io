@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -48,6 +47,33 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   border-radius: 9px;
   margin-top: 20px;
 }
+#current {
+  margin-bottom: 4px;
+}
+.agent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px 0;
+  flex-wrap: wrap;
+}
+#agent-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1769e0;
+  margin: 0;
+}
+#copy-name {
+  padding: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+  background: #e2eaf8;
+  color: #1769e0;
+  border-radius: 6px;
+}
+#copy-name:hover:not(:disabled) {
+  background: #d0def5;
+}
 #countdown {
   font-size: 35px;
   font-weight: bold;
@@ -87,6 +113,10 @@ SKIP TO NEXT EMPLOYEE
   <p>Status: <strong id="status">Stopped</strong></p>
   <p>Current Employee ID:</p>
   <h2 id="current">---</h2>
+  <div class="agent-row">
+    <p id="agent-name">---</p>
+    <button id="copy-name" onclick="copyAgentName()" disabled>Copy Name</button>
+  </div>
 
   <p>Time until next switch:</p>
   <div id="countdown">20:00</div>
@@ -105,12 +135,110 @@ const BASE =
 
 const SUFFIX = "&frmOption=CREATE";
 
+const AGENT_DIRECTORY = {
+  "6010910": "Abdelrahman Elsayed Shebl Abdelqader Diab",
+  "6010925": "Eman Abdelmoaty Gadelrab Ahmed",
+  "5972356": "Mohamed Mostafa Mohamed Gadallah",
+  "6008206": "Rahma Mohamed Tawfik Elsayed Abdelghany",
+  "6010918": "Ahmed Mohamed Othman Ghobashy",
+  "6012439": "Ahmed Naguib Elhady Fahmy Mohamed Youssef",
+  "6010931": "Khadija Mohamed Othman Elbaz Elsebaei",
+  "5974279": "Mohamed Hemdan Hussein Abdelgalil",
+  "5972352": "Mohamed Mahmoud Mohamed Lotfy Obeid",
+  "6024478": "Mohamed Walid Salah Metwally",
+  "5937494": "Abdelrahman Mohamed Abdeltawab Ahmed Ibrahim",
+  "5937501": "Ahmed Khaled Abdullah Ibrahim Abuelmagd Taha",
+  "5913368": "Belal Adel Mohamed Ali Nafie",
+  "5913369": "Kirolous Asaad Saeed Abdelmasih",
+  "6008207": "Salma Saad Abdelshakour Mohamed",
+  "6010932": "Sawsan Mohamed Abdelrahim Ibrahim Hussein",
+  "5905742": "Shorouk Mamdouh Saad Mohamed Abdelhamid",
+  "6010941": "Ziad Hesham Sobhy Shilan",
+  "6003294": "Abdelrahman Ahmed Shalaby Ahmed Shalaby",
+  "6003311": "Abdelrahman Mohamed Sayed Hussein",
+  "6003323": "Abdullah Mohamed Hassan Sayed",
+  "6003328": "Ammar Yasser Abdelazim Khalifa Ahmed",
+  "6012436": "Mohamed Abbas Abdelhady Abbas",
+  "5937509": "Mohamed Essameldin Sayed Dahy",
+  "5905740": "Mohamed Hassan Ali Elsayed Ali",
+  "5937511": "Omar Hussein Ali Hussein",
+  "5122602": "Ahmed Mohamed Helal Mohamed Ibrahim",
+  "5939059": "Karim Mohamed Ibrahim Selim",
+  "5968196": "Mohamed Ahmed Mohamed Hassanein Eltony",
+  "5937540": "Shahd Khaled Sayed Hassan",
+  "5972321": "Ahmed Ali Kassem Ali",
+  "6014920": "Ahmed Mohamed Mahmoud Ali",
+  "4875594": "Enas Mohamed Ahmed Salem",
+  "5937507": "Menna Mostafa Hanafy Mohamed Abdelrahman",
+  "6003357": "Mohamed Ismail Abdelmoneim Ibrahim Mahmoud",
+  "5318630": "Mostafa Omar Labib Abdelbary",
+  "5183248": "Ahmed Ragab Ali Aboelkhair",
+  "6073794": "Alaa Mamdouh Azzet Hassan Mohamed Mekawy",
+  "5170235": "Karim Elsayed Ahmed Elzuhairy Elsayed",
+  "6025948": "Kirollos Samir Atta Bekhit",
+  "6024481": "Nancy Ehab Elsayed Ibrahim Ismail",
+  "5974276": "Abdelrahman Hesham Desouky Hassan Elsayed",
+  "6024457": "Abdelrahman Hussein Omar Abdelaziz Omar",
+  "5633871": "Habiba Adham Hashem Rashwan",
+  "6024472": "Lama Essam Roshdy Saeed",
+  "6024475": "Mohad Mohamed Mahmoud Mohamed Eltalith",
+  "6024484": "Omnia Abdelrahman Abdelraouf Mohamed",
+  "6003363": "Reham Ayman Mostafa Ramadan",
+  "5972362": "Sameh Abdelnasser Abdelrahman Mohamed Ali Saad",
+  "6008171": "Ahmed Mahmoud Hussein Mohamed Sobeih",
+  "5976968": "Samar Ahmed Heiba Mahran"
+};
+
 let employees = [];
 let index = 0;
 let interval = 20 * 60 * 1000;
 let nextTime = 0;
 let timer = null;
 let running = false;
+let copyResetTimer = null;
+
+function setCopyButtonState(hasValidName) {
+  const btn = document.getElementById("copy-name");
+  btn.disabled = !hasValidName;
+  if (!hasValidName) {
+    btn.textContent = "Copy Name";
+  }
+}
+
+function copyAgentName() {
+  const name = document.getElementById("agent-name").textContent.trim();
+  const btn = document.getElementById("copy-name");
+  if (!name || name === "---" || name === "Unknown Agent") return;
+
+  const showCopied = () => {
+    btn.textContent = "Copied!";
+    clearTimeout(copyResetTimer);
+    copyResetTimer = setTimeout(() => {
+      btn.textContent = "Copy Name";
+    }, 1500);
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(name).then(showCopied).catch(() => fallbackCopy(name, showCopied));
+  } else {
+    fallbackCopy(name, showCopied);
+  }
+}
+
+function fallbackCopy(text, onSuccess) {
+  const temp = document.createElement("textarea");
+  temp.value = text;
+  temp.setAttribute("readonly", "");
+  temp.style.position = "absolute";
+  temp.style.left = "-9999px";
+  document.body.appendChild(temp);
+  temp.select();
+  try {
+    document.execCommand("copy");
+    onSuccess();
+  } catch (_) {}
+  document.body.removeChild(temp);
+}
 
 function openEmployee(id) {
   const url = BASE + encodeURIComponent(id) + SUFFIX;
@@ -125,7 +253,11 @@ function openEmployee(id) {
     return false;
   }
 
+  const matchedName = AGENT_DIRECTORY[id];
   document.getElementById("current").textContent = id;
+  document.getElementById("agent-name").textContent =
+    matchedName || "Unknown Agent";
+  setCopyButtonState(Boolean(matchedName));
   document.getElementById("next").textContent =
     "Employee " + (index + 1) + " of " + employees.length;
 
@@ -222,6 +354,9 @@ function stopRotation() {
   timer = null;
 
   document.getElementById("status").textContent = "Stopped";
+  document.getElementById("current").textContent = "---";
+  document.getElementById("agent-name").textContent = "---";
+  setCopyButtonState(false);
   document.getElementById("countdown").textContent = "--:--";
   document.getElementById("bar").style.width = "0%";
   document.getElementById("start").disabled = false;
